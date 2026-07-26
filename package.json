@@ -1,0 +1,18 @@
+{
+  "name": "welcome-to-slack",
+  "version": "1.0.0",
+  "description": "A Manifest V3 Chrome extension that runs a first-time onboarding tutorial inside Slack Web for the Hack Club workspace (`E09V59WQY1E`).",
+  "main": "background.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "puppeteer-core": "^25.3.0"
+  }
+}

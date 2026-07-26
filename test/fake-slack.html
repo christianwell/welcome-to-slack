@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fake Slack — Onboarding Test Harness</title>
+    <link rel="stylesheet" href="../overlay.css" />
+    <style>
+      :root { --bg:#1a1d29; --panel:#222632; --fg:#f5f5f7; --muted:#9aa0b4;
+              --accent:#ec3850; }
+      * { box-sizing:border-box; }
+      html,body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+                  font:14px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif; }
+      .app { display:grid; grid-template-columns: 260px 1fr; height:100vh; }
+      nav.p-channel_sidebar { background:var(--panel); padding:14px 12px;
+                              border-right:1px solid rgba(255,255,255,0.06);
+                              overflow:auto; }
+      nav.p-channel_sidebar h2 { font-size:11px; text-transform:uppercase;
+                                  color:var(--muted); letter-spacing:.05em;
+                                  margin:14px 0 6px; }
+      .p-channel_sidebar__static_list { display:flex; flex-direction:column; gap:2px; }
+      .channel { padding:6px 8px; border-radius:6px; cursor:pointer; color:#d8dbe8; }
+      .channel:hover { background:rgba(255,255,255,0.05); }
+      .channel.active { background:rgba(236,56,80,.15); color:#fff; }
+      main { display:flex; flex-direction:column; min-width:0; }
+      header.topbar { display:flex; align-items:center; gap:10px;
+                      padding:10px 16px;
+                      border-bottom:1px solid rgba(255,255,255,0.06);
+                      background:#171a24; }
+      button[data-qa="top_nav_search"] { background:#2a2e3d; border:none;
+                                          color:var(--muted); padding:8px 14px;
+                                          border-radius:8px; cursor:pointer;
+                                          flex:1; max-width:520px; text-align:left; }
+      .p-message_pane { flex:1; overflow:auto; padding:18px 24px; }
+      .c-message_list { display:flex; flex-direction:column; gap:10px; }
+      [data-qa="message_container"] { padding:6px 10px; border-radius:6px;
+                                        background:rgba(255,255,255,0.03); }
+      .author { font-weight:700; color:#fff; margin-right:6px; }
+      .timestamp { font-size:11px; color:var(--muted); }
+      .composer { border-top:1px solid rgba(255,255,255,0.06);
+                  padding:12px 16px; background:#171a24; }
+      [data-qa="message_input"] { background:#2a2e3d; border-radius:10px;
+                                   padding:10px 14px; min-height:42px; }
+      .ql-editor { color:var(--fg); outline:none; min-height:22px; }
+      .ql-editor:empty::before { content:"Message #lounge"; color:var(--muted); }
+      .debug { position:fixed; left:12px; bottom:12px;
+                background:#0c0e17; color:#d8dbe8; padding:10px 12px;
+                border-radius:8px; font:12px/1.4 ui-monospace,Menlo,monospace;
+                box-shadow:0 6px 24px rgba(0,0,0,.5); z-index:1; max-width:300px; }
+      .debug button { background:#2a2e3d; color:#fff; border:none;
+                       padding:4px 8px; border-radius:6px; margin:2px;
+                       cursor:pointer; font-size:11px; }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <nav class="p-channel_sidebar" data-qa="channel_sidebar">
+        <button data-qa="new_message_button" style="width:100%;padding:8px 12px;margin-bottom:8px;border:none;border-radius:8px;background:#2a2e3d;color:#f5f5f7;font-weight:600;cursor:pointer;font-size:13px;">
+          ＋ New message
+        </button>
+        <h2>Channels</h2>
+        <div class="p-channel_sidebar__static_list" role="tree">
+          <a class="channel" href="/client/E09V59WQY1E/C0A9PMV58R5">#welcome</a>
+          <a class="channel" href="/client/E09V59WQY1E/C07TM4C0AQ5"
+             data-qa-channel-sidebar-channel-id="C07TM4C0AQ5">#help</a>
+          <a class="channel active" href="/client/E09V59WQY1E/C0266FRGV"
+             data-qa-channel-sidebar-channel-id="C0266FRGV">#lounge</a>
+          <a class="channel" href="/client/E09V59WQY1E/CANNOUNCE">#announcements</a>
+          <a class="channel" href="/client/E09V59WQY1E/CRANDOM">#random</a>
+          <a class="channel" href="/client/E09V59WQY1E/CCODE">#code</a>
+          <a class="channel" href="/client/E09V59WQY1E/CART">#art</a>
+        </div>
+      </nav>
+
+      <!-- Search results flyout (hidden by default, shown during step 6) -->
+      <div id="hc-search-results" style="display:none;position:fixed;top:50px;left:50%;transform:translateX(-50%);width:520px;max-height:400px;background:#1e1f28;border:1px solid rgba(255,255,255,0.12);border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,0.6);z-index:999;overflow:auto;padding:8px 0;">
+        <div class="hc-search-result-user" data-qa="search_result_user" data-user-id="U0938MZG8Q6" style="display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;border-radius:6px;margin:0 6px;">
+          <span style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#ec3750,#ff5c72);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;">C</span>
+          <div>
+            <div style="font-weight:700;color:#f5f5f7;">Christian</div>
+            <div style="font-size:12px;color:#9aa0b4;">@christian — Running onboarding</div>
+          </div>
+        </div>
+        <div style="padding:8px 14px;font-size:12px;color:#6c7187;border-top:1px solid rgba(255,255,255,0.06);margin-top:4px;">
+          <span>Search results for "Christian"</span>
+        </div>
+      </div>
+
+      <main class="p-client">
+        <header class="topbar">
+          <button data-qa="top_nav_search" aria-label="Search Hack Club">
+            Search Hack Club
+          </button>
+        </header>
+
+        <section class="p-message_pane" data-qa="message_pane">
+          <div class="c-message_list">
+            <div data-qa="message_container">
+              <span class="author">@orpheus</span>
+              <span class="timestamp">10:24 AM</span>
+              <div>welcome to hack club! 💚</div>
+            </div>
+            <div data-qa="message_container">
+              <span class="author">@msw</span>
+              <span class="timestamp">10:25 AM</span>
+              <div>hey everyone 👋</div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="composer">
+          <div data-qa="message_input">
+            <div class="ql-editor" contenteditable="true"></div>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div class="debug">
+      <div><strong>Test harness</strong></div>
+      <div id="dbg-step">step: —</div>
+      <div id="dbg-storage">storage: —</div>
+      <div style="margin-top:6px;">
+        <button id="btn-start">Start</button>
+        <button id="btn-next">Next</button>
+        <button id="btn-reset">Reset</button>
+        <button id="btn-simulate-send">Simulate send</button>
+      </div>
+    </div>
+
+    <!-- Shim chrome.* APIs so content.js loads outside an extension. -->
+    <script src="chrome-shim.js"></script>
+    <!-- Load the real content script. -->
+    <script src="../content.js"></script>
+
+    <script>
+      // Minimal debug UI for the harness.
+      const $ = (s) => document.querySelector(s);
+      function refresh() {
+        $('#dbg-step').textContent =
+          'step: ' + (localStorage.getItem('hc_guide_step') || '—');
+        $('#dbg-storage').textContent =
+          'seen:' + (localStorage.getItem('hc_guide_seen') || '0') +
+          ' completed:' + (localStorage.getItem('hc_guide_completed') || '0');
+      }
+      setInterval(refresh, 400); refresh();
+
+      $('#btn-start').addEventListener('click', () => {
+        ['hc_guide_seen','hc_guide_completed','hc_guide_step','hc_guide_substep']
+          .forEach(k => localStorage.removeItem(k));
+        location.reload();
+      });
+      $('#btn-next').addEventListener('click', () => {
+        // The engine is in a closure — synthesize click on the primary btn.
+        document.querySelector('#hc-tooltip .hc-primary')?.click();
+      });
+      $('#btn-reset').addEventListener('click', () => {
+        ['hc_guide_seen','hc_guide_completed','hc_guide_step','hc_guide_substep']
+          .forEach(k => localStorage.removeItem(k));
+        location.reload();
+      });
+      // ---- Autorun (used by run-smoke.sh) ----
+      if (new URL(location.href).searchParams.get('autorun') === '1') {
+        ['hc_guide_seen','hc_guide_completed','hc_guide_step','hc_guide_substep']
+          .forEach(k => localStorage.removeItem(k));
+
+        const log = [];
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+        (async () => {
+          // Give content.js a tick to register.
+          for (let i = 0; i < 50 && !window.__hcEngine; i++) await wait(50);
+          if (!window.__hcEngine) {
+            console.error('[autorun] Engine not exposed');
+            return;
+          }
+
+          // Test mode: skip interactive waits (search, DM detection, channel nav)
+          window.__hcTestMode = true;
+
+          // Suspend auto-advance during the smoke autorun. With headless
+          // Chrome --virtual-time-budget=20000, every setTimeout in the
+          // budget (including step 12's "auto-complete in 4s") fires
+          // before --dump-dom captures the page, leaving the overlay
+          // torn down. Disabling scheduleAutoAdvance keeps the final
+          // step's card on screen for the assertions.
+          window.__hcEngine.scheduleAutoAdvance = () => {};
+
+          window.__hcEngine.start(1);
+          await wait(400);
+          // Expose per-step assertions for the smoke test to read off DOM.
+          const results = document.createElement('div');
+          results.id = 'hc-autorun-results';
+          results.style.display = 'none';
+          document.body.appendChild(results);
+
+          for (let step = 1; step <= 13; step++) {
+            window.__hcEngine.goto(step);
+            await wait(500);
+            const tipText = document.querySelector('#hc-tooltip .hc-title')
+              ?.textContent || '(no title)';
+            log.push(`step ${step}: ${tipText}`);
+
+            // Step 5 — verify the spotlight overlaps the #help channel.
+            if (step === 5) {
+              const spot = document.querySelector('#hc-spotlight');
+              const help = document.querySelector(
+                'a[href*="C07TM4C0AQ5"]');
+              const overlap = (() => {
+                if (!spot || !help) return false;
+                if (spot.classList.contains('hc-hidden')) return false;
+                const a = spot.getBoundingClientRect();
+                const b = help.getBoundingClientRect();
+                return !(a.right < b.left || a.left > b.right ||
+                         a.bottom < b.top || a.top > b.bottom);
+              })();
+              const tag = document.createElement('div');
+              tag.dataset.test = 'step5-help-highlighted';
+              tag.dataset.value = overlap ? 'yes' : 'no';
+              tag.textContent = 'STEP5_HELP_HIGHLIGHTED=' +
+                (overlap ? 'yes' : 'no');
+              results.appendChild(tag);
+            }
+
+            if (step === 12) {
+              const tag = document.createElement('div');
+              tag.dataset.test = 'step12-eps-option';
+              tag.textContent = 'STEP12_EPS_OPTION=' +
+                (document.querySelector('#hc-secondary')?.textContent ===
+                  "Join Evan's channel" ? 'yes' : 'no');
+              results.appendChild(tag);
+            }
+          }
+          console.log('[autorun] walked steps:\n' + log.join('\n'));
+
+          // ---- Keyboard navigation test ----
+          // Back to step 1, then press ArrowRight and confirm we advance.
+          window.__hcEngine.goto(1);
+          await wait(300);
+          const kbBefore = window.__hcEngine.stepIndex;
+          document.body.focus?.();
+          document.dispatchEvent(new KeyboardEvent('keydown',
+            { key: 'ArrowRight', bubbles: true }));
+          await wait(300);
+          const kbAfter = window.__hcEngine.stepIndex;
+          const kb = document.createElement('div');
+          kb.dataset.test = 'keyboard-nav';
+          kb.textContent = 'KEYBOARD_NAV=' +
+            (kbAfter === kbBefore + 1 ? 'yes' : 'no');
+          results.appendChild(kb);
+
+          // Confirm we do NOT hijack keys while typing in Slack's composer.
+          window.__hcEngine.goto(1);
+          await wait(300);
+          const guardBefore = window.__hcEngine.stepIndex;
+          const editor = document.querySelector('.ql-editor');
+          editor?.dispatchEvent(new KeyboardEvent('keydown',
+            { key: 'ArrowRight', bubbles: true }));
+          await wait(300);
+          const guardAfter = window.__hcEngine.stepIndex;
+          const guard = document.createElement('div');
+          guard.dataset.test = 'composer-guard';
+          guard.textContent = 'COMPOSER_GUARD=' +
+            (guardAfter === guardBefore ? 'yes' : 'no');
+          results.appendChild(guard);
+
+          // Opening Slack's reaction picker must not count as adding one.
+          window.__hcEngine.goto(6);
+          window.__hcEngine.setSubstep(4);
+          window.__hcEngine.render();
+          await wait(100);
+          const addReaction = document.createElement('button');
+          addReaction.setAttribute('aria-label', 'Add reaction…');
+          document.body.appendChild(addReaction);
+          await wait(800);
+          const reactionGuard = document.createElement('div');
+          reactionGuard.dataset.test = 'reaction-picker-guard';
+          reactionGuard.textContent = 'REACTION_PICKER_GUARD=' +
+            (!document.querySelector('#hc-toast.hc-visible') ? 'yes' : 'no');
+          results.appendChild(reactionGuard);
+          addReaction.remove();
+
+          // Confetti: assert synchronously right after firing, because the
+          // auto-remove timer is fast-forwarded under --virtual-time-budget
+          // and would delete the layer before the DOM is dumped.
+          window.__hcOverlay.celebrate();
+          const confettiOK = !!document.querySelector('.hc-confetti-layer');
+          const conf = document.createElement('div');
+          conf.dataset.test = 'confetti';
+          conf.textContent = 'CONFETTI=' + (confettiOK ? 'yes' : 'no');
+          results.appendChild(conf);
+
+          // Leave the tour on the final step so the dumped DOM reflects
+          // completion for the smoke assertions.
+          window.__hcEngine.goto(13);
+          await wait(400);
+        })();
+      }
+
+      $('#btn-simulate-send').addEventListener('click', () => {
+        // Add a fake message bubble and dispatch Enter on the input.
+        const list = document.querySelector('.c-message_list');
+        const m = document.createElement('div');
+        m.setAttribute('data-qa', 'message_container');
+        m.innerHTML = '<span class="author">@you</span>' +
+                      '<span class="timestamp">now</span>' +
+                      '<div>hey 👋</div>';
+        list.appendChild(m);
+        const input = document.querySelector('.ql-editor');
+        input?.focus();
+        input?.dispatchEvent(new KeyboardEvent('keydown',
+          { key:'Enter', bubbles:true }));
+      });
+    </script>
+  </body>
+</html>

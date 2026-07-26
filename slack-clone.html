@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Hack Club — Slack</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Ubuntu,"Helvetica Neue",Arial,sans-serif;font-size:15px;color:#f5f5f7;background:#1a1d21;-webkit-font-smoothing:antialiased}
+:root{--sb:#1a1d21;--sb-hover:rgba(255,255,255,0.04);--sb-active:#1164a3;--sb-text:#c9cbd5;--sb-bright:#f5f5f7;--sb-border:rgba(255,255,255,0.06);--main:#1a1d21;--header:#171a24;--composer:#171a24;--fg:#f5f5f7;--muted:#9aa0b4;--accent:#1d9bd1;--border:rgba(255,255,255,0.08);--input:#2a2e3d;--red:#ec3750;--thread:#171a24;--msg-hover:rgba(255,255,255,0.02);--timestamp:#60647a;--link:#1d9bd1;--mention:#e5a53c}
+
+/* ── Layout ── */
+.app{display:flex;height:100vh}
+.sidebar{width:290px;min-width:290px;background:var(--sb);display:flex;flex-direction:column;border-right:1px solid var(--sb-border);overflow:hidden;flex-shrink:0}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--main)}
+.thread{width:0;overflow:hidden;background:var(--thread);border-left:1px solid var(--border);transition:width .2s ease;flex-shrink:0}
+.thread.open{width:420px}
+
+/* ── Sidebar ── */
+.sb-header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 8px 16px;border-bottom:1px solid var(--sb-border);height:50px;flex-shrink:0}
+.sb-header h1{font-size:17px;font-weight:800;color:var(--sb-bright);letter-spacing:-.02em}
+.sb-header button{background:none;border:none;color:var(--sb-text);cursor:pointer;padding:4px 6px;border-radius:6px;font-size:16px;line-height:1}
+.sb-header button:hover{background:var(--sb-hover)}
+.sb-actions{display:flex;gap:2px;padding:6px 12px 4px;flex-shrink:0}
+.sb-actions button{flex:1;background:var(--sb-hover);border:none;color:var(--sb-text);padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600}
+.sb-actions button:hover{background:rgba(255,255,255,0.08)}
+.sb-newmsg{padding:4px 12px 8px;flex-shrink:0}
+.sb-newmsg button{width:100%;background:var(--input);border:none;color:var(--sb-bright);padding:8px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;text-align:left}
+.sb-newmsg button:hover{background:#353a4a}
+.sb-search{padding:0 12px 8px;flex-shrink:0}
+.sb-search input{width:100%;background:var(--input);border:none;color:var(--muted);padding:7px 10px;border-radius:6px;font-size:13px;outline:none}
+.sb-search input::placeholder{color:#6c7187}
+.sb-more-unreads{margin:0 12px 4px;padding:6px 10px;background:var(--input);border:none;color:var(--fg);border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;text-align:center;flex-shrink:0}
+.sb-more-unreads:hover{background:#353a4a}
+.sb-nav{display:flex;flex-direction:column;gap:1px;padding:6px 8px 4px;flex-shrink:0}
+.sb-nav-item{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:6px;cursor:pointer;color:var(--sb-text);font-size:14.5px;line-height:1.3}
+.sb-nav-item:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.sb-nav-item.active{background:var(--sb-active);color:#fff}
+.sb-nav-item .icon{width:20px;text-align:center;font-size:15px;flex-shrink:0}
+.sb-scroll{flex:1;overflow-y:auto;overflow-x:hidden}
+.sb-scroll::-webkit-scrollbar{width:4px}
+.sb-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:4px}
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px;font-size:13px;font-weight:700;color:var(--sb-text);letter-spacing:.02em;cursor:pointer;user-select:none}
+.section-header:hover{color:var(--sb-bright)}
+.section-header .arrow{font-size:10px;transition:transform .15s;margin-right:4px}
+.channel-list{padding:2px 8px}
+.channel-item{display:flex;align-items:center;gap:2px;padding:4px 10px;border-radius:6px;cursor:pointer;color:var(--sb-text);font-size:14.5px;line-height:1.35;position:relative}
+.channel-item:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.channel-item.active{background:var(--sb-active);color:#fff}
+.channel-item .hash{color:var(--muted);margin-right:4px;font-size:15px;font-weight:300;width:18px;text-align:center;flex-shrink:0}
+.channel-item.active .hash{color:rgba(255,255,255,0.7)}
+.channel-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.channel-item .badge{background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:10px;min-width:18px;text-align:center;flex-shrink:0}
+.channel-item .unread-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.channel-item.has-unread{color:var(--sb-bright);font-weight:600}
+.add-channel{padding:4px 18px;color:var(--muted);font-size:13px;cursor:pointer;border-radius:6px;margin:0 8px}
+.add-channel:hover{background:var(--sb-hover);color:var(--sb-text)}
+.dm-list{padding:2px 8px}
+.dm-item{display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:6px;cursor:pointer;color:var(--sb-text);font-size:14.5px}
+.dm-item:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.dm-item.active{background:var(--sb-active);color:#fff}
+.dm-avatar{width:20px;height:20px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff}
+.dm-item .status{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-left:auto}
+.dm-item .status.online{background:#44b700}
+.dm-item .status.away{background:#e5a53c}
+.dm-item .status.snoozed{background:#9aa0b4}
+.browse-all{padding:4px 18px;color:var(--muted);font-size:13px;cursor:pointer;border-radius:6px;margin:0 8px}
+.browse-all:hover{background:var(--sb-hover);color:var(--sb-text)}
+.sb-footer{padding:8px 12px;border-top:1px solid var(--sb-border);flex-shrink:0;display:flex;align-items:center;gap:8px}
+.sb-footer .user-avatar{width:28px;height:28px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff;position:relative}
+.sb-footer .user-avatar .snooze-icon{position:absolute;bottom:-2px;right:-2px;font-size:10px}
+.sb-footer .user-info{flex:1;min-width:0}
+.sb-footer .user-info .uname{font-size:14px;font-weight:700;color:var(--sb-bright);line-height:1.2}
+.sb-footer .user-info .ustatus{font-size:11px;color:var(--muted)}
+.sb-footer .user-actions{display:flex;gap:4px}
+.sb-footer .user-actions button{background:none;border:none;color:var(--sb-text);cursor:pointer;padding:4px;border-radius:4px;font-size:16px}
+.sb-footer .user-actions button:hover{background:var(--sb-hover)}
+
+/* ── Top bar ── */
+.topbar{display:flex;align-items:center;height:48px;background:var(--header);border-bottom:1px solid var(--border);padding:0 16px;gap:8px;flex-shrink:0}
+.topbar-tabs{display:flex;gap:2px;flex-shrink:0}
+.topbar-tab{padding:6px 12px;border-radius:6px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border:none;background:none}
+.topbar-tab:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.topbar-tab.active{background:var(--input);color:var(--fg)}
+.topbar-search{flex:1;max-width:600px;position:relative;margin:0 12px}
+.topbar-search input{width:100%;background:var(--input);border:none;color:var(--muted);padding:7px 14px;border-radius:8px;font-size:13px;outline:none}
+.topbar-search input::placeholder{color:#6c7187}
+.topbar-search .kbd{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:#6c7187;background:rgba(255,255,255,0.05);padding:1px 5px;border-radius:4px;border:1px solid rgba(255,255,255,0.08)}
+.topbar-actions{display:flex;gap:4px;flex-shrink:0}
+.topbar-actions button{background:none;border:none;color:var(--muted);cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.topbar-actions button:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.topbar-help{background:none;border:none;color:var(--muted);cursor:pointer;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.topbar-help:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.topbar-avatar{width:28px;height:28px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;cursor:pointer;margin-left:4px}
+
+/* ── Channel header ── */
+.channel-header{display:flex;align-items:center;padding:12px 20px;background:var(--header);border-bottom:1px solid var(--border);gap:10px;flex-shrink:0;min-height:56px}
+.channel-header .ch-name{font-size:17px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--fg);letter-spacing:-.01em;background:none;border:none;padding:2px 6px;border-radius:6px}
+.channel-header .ch-name:hover{background:var(--sb-hover)}
+.channel-header .ch-name .lock{font-size:14px;color:var(--muted)}
+.channel-header .ch-topic{font-size:13px;color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.channel-header .ch-topic a{color:var(--link);text-decoration:none}
+.channel-header .ch-topic a:hover{text-decoration:underline}
+.channel-header .ch-meta{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.channel-header .ch-meta .members{font-size:12px;color:var(--muted);padding:4px 8px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:4px}
+.channel-header .ch-meta .members:hover{background:var(--sb-hover)}
+.channel-header .ch-meta button{background:none;border:none;color:var(--muted);cursor:pointer;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.channel-header .ch-meta button:hover{background:var(--sb-hover);color:var(--sb-bright)}
+.channel-header .ch-meta .huddle-btn{font-size:12px;font-weight:600;padding:4px 12px;border-radius:8px;color:var(--fg);display:flex;align-items:center;gap:6px}
+.channel-header .ch-meta .huddle-btn:hover{background:var(--sb-hover)}
+
+/* ── Messages ── */
+.messages{flex:1;overflow-y:auto;padding:8px 0;background:var(--main)}
+.messages::-webkit-scrollbar{width:6px}
+.messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:3px}
+.messages::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.15)}
+.msgs-inner{padding:0 20px;max-width:800px}
+.message{display:flex;gap:12px;padding:6px 20px;margin:0 -20px;transition:background .1s;position:relative}
+.message:hover{background:var(--msg-hover)}
+.message .msg-avatar{width:36px;height:36px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff;margin-top:2px}
+.message .msg-body{flex:1;min-width:0}
+.message .msg-head{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.message .msg-author{font-weight:700;color:var(--fg);font-size:14.5px;cursor:pointer}
+.message .msg-author:hover{text-decoration:underline}
+.message .msg-ts{font-size:11px;color:var(--timestamp);cursor:pointer}
+.message .msg-ts:hover{text-decoration:underline}
+.message .msg-text{font-size:14.5px;line-height:1.45;color:#d1d5e0;word-wrap:break-word}
+.message .msg-text a{color:var(--link);text-decoration:none}
+.message .msg-text a:hover{text-decoration:underline}
+.message .msg-text code{background:rgba(255,255,255,0.06);padding:1px 5px;border-radius:4px;font-size:13px;font-family:"SF Mono",Monaco,Consolas,monospace}
+.message .msg-text .mention{color:var(--mention);font-weight:600}
+.message .msg-reactions{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.message .msg-reaction{display:flex;align-items:center;gap:3px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:1px 6px 1px 4px;font-size:12px;cursor:pointer;color:var(--sb-text)}
+.message .msg-reaction:hover{border-color:var(--accent);background:rgba(29,155,209,0.08)}
+.message .msg-reaction .emoji{font-size:14px}
+.message .msg-reaction .count{font-size:11px;font-weight:600}
+.message .msg-footer{display:flex;align-items:center;gap:4px;margin-top:4px}
+.message .msg-footer .reply-btn{font-size:12px;color:var(--muted);cursor:pointer;background:none;border:none;padding:2px 6px;border-radius:4px;display:flex;align-items:center;gap:4px}
+.message .msg-footer .reply-btn:hover{color:var(--accent);background:rgba(29,155,209,0.06)}
+.message .msg-hover-actions{position:absolute;right:20px;top:-12px;background:var(--header);border:1px solid var(--border);border-radius:8px;display:none;gap:0;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
+.message:hover .msg-hover-actions{display:flex}
+.message .msg-hover-actions button{padding:4px 8px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;border-right:1px solid var(--border)}
+.message .msg-hover-actions button:last-child{border-right:none}
+.message .msg-hover-actions button:hover{background:var(--sb-hover);color:var(--fg)}
+.message .msg-attachment{margin-top:6px;border-radius:8px;overflow:hidden;border:1px solid var(--border);max-width:420px}
+.message .msg-attachment img{width:100%;display:block}
+.message.system{font-size:12px;color:var(--muted);padding:4px 20px;gap:0;cursor:default}
+.message.system:hover{background:transparent}
+.message.system .msg-text{font-size:12px;color:var(--muted);font-style:italic}
+.message.pinned{border-left:3px solid var(--accent);background:rgba(29,155,209,0.03);margin-top:8px}
+.message.pinned .pin-badge{font-size:11px;color:var(--accent);font-weight:600;display:flex;align-items:center;gap:4px;margin-bottom:2px}
+.divider{display:flex;align-items:center;gap:12px;padding:12px 20px;margin:0 -20px;color:var(--muted);font-size:12px;font-weight:600}
+.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.new-msgs-divider{color:var(--red);font-size:12px;font-weight:700;display:flex;align-items:center;gap:12px;padding:8px 20px;margin:0 -20px}
+.new-msgs-divider::after{content:'';flex:1;height:1px;background:var(--red)}
+
+/* ── Composer ── */
+.composer{background:var(--composer);border-top:1px solid var(--border);padding:0 20px 16px;flex-shrink:0}
+.composer-inner{background:var(--input);border-radius:10px;border:1px solid var(--border);overflow:hidden}
+.composer-toolbar{display:flex;align-items:center;gap:1px;padding:6px 8px 4px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.composer-toolbar button{background:none;border:none;color:var(--muted);padding:3px 6px;border-radius:4px;cursor:pointer;font-size:14px;line-height:1}
+.composer-toolbar button:hover{background:rgba(255,255,255,0.06);color:var(--fg)}
+.composer-toolbar .sep{width:1px;height:18px;background:var(--border);margin:0 4px}
+.composer-input{padding:8px 12px;min-height:44px;outline:none;font-size:14.5px;color:#d1d5e0;line-height:1.45}
+.composer-input:empty::before{content:attr(data-placeholder);color:#6c7187}
+.composer-actions{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px}
+.composer-actions-left{display:flex;gap:1px}
+.composer-actions-left button{background:none;border:none;color:var(--muted);padding:4px 6px;border-radius:4px;cursor:pointer;font-size:16px;line-height:1}
+.composer-actions-left button:hover{background:rgba(255,255,255,0.06);color:var(--fg)}
+.composer-actions-right{display:flex;gap:4px;align-items:center}
+.composer-actions-right button{background:none;border:none;color:var(--muted);padding:4px 8px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600}
+.composer-actions-right button:hover{background:rgba(255,255,255,0.06);color:var(--fg)}
+.composer-actions-right .send-btn{background:var(--accent);color:#fff;padding:6px 16px;border-radius:8px;font-size:13px;font-weight:700;opacity:.4;cursor:default}
+.composer-actions-right .send-btn.active{opacity:1;cursor:pointer}
+.composer-actions-right .send-btn.active:hover{background:#1db0e6}
+
+/* ── Thread panel ── */
+.thread-inner{display:flex;flex-direction:column;height:100vh}
+.thread-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.thread-header h3{font-size:16px;font-weight:800;color:var(--fg)}
+.thread-header button{background:none;border:none;color:var(--muted);cursor:pointer;width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.thread-header button:hover{background:var(--sb-hover);color:var(--fg)}
+.thread-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;padding:0 12px}
+.thread-tab{padding:8px 12px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
+.thread-tab.active{color:var(--fg);border-bottom-color:var(--accent)}
+.thread-msgs{flex:1;overflow-y:auto;padding:12px 16px}
+.thread-msgs::-webkit-scrollbar{width:4px}
+.thread-msgs::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.08);border-radius:4px}
+.thread-parent{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.thread-reply{display:flex;gap:10px;padding:6px 0}
+.thread-reply .tr-avatar{width:28px;height:28px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff}
+.thread-reply .tr-body{flex:1;min-width:0}
+.thread-reply .tr-head{display:flex;align-items:baseline;gap:6px}
+.thread-reply .tr-author{font-size:13px;font-weight:700;color:var(--fg)}
+.thread-reply .tr-ts{font-size:11px;color:var(--timestamp)}
+.thread-reply .tr-text{font-size:13.5px;color:#d1d5e0;line-height:1.4}
+.thread-composer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0}
+.thread-composer-inner{background:var(--input);border-radius:8px;border:1px solid var(--border);overflow:hidden}
+.thread-composer-inner .composer-input{min-height:36px;padding:6px 10px;font-size:13.5px}
+.thread-composer-inner .composer-toolbar{padding:4px 6px 2px}
+.thread-composer-inner .composer-toolbar button{font-size:13px}
+.thread-composer-inner .composer-actions{display:none}
+
+/* ── Details panel ── */
+.details{padding:16px;font-size:13px;color:var(--muted)}
+.details h4{font-size:14px;font-weight:700;color:var(--fg);margin-bottom:8px}
+.details .detail-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}
+.details .detail-row .label{color:var(--muted)}
+.details .detail-row .value{color:var(--fg);text-align:right}
+
+/* ── Hidden ── */
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-header">
+    <h1>Hack Club</h1>
+    <button title="Switch workspaces">⌄</button>
+  </div>
+  <div class="sb-actions">
+    <button>Hack Club Actions</button>
+    <button style="flex:0 0 auto;padding:6px 10px;">✎</button>
+  </div>
+  <div class="sb-newmsg">
+    <button>＋ New message</button>
+  </div>
+  <div class="sb-search">
+    <input type="text" placeholder="Channel or user name" aria-label="Channel or user name"/>
+  </div>
+  <button class="sb-more-unreads">More unreads</button>
+  <div class="sb-nav">
+    <div class="sb-nav-item"><span class="icon">⊞</span> Threads</div>
+    <div class="sb-nav-item"><span class="icon">🎤</span> Huddles</div>
+    <div class="sb-nav-item"><span class="icon">✎</span> Drafts &amp; sent</div>
+    <div class="sb-nav-item"><span class="icon">📂</span> Directories</div>
+  </div>
+  <div class="sb-scroll">
+    <!-- Channels -->
+    <div class="section-header"><span><span class="arrow">▾</span> Channels</span><span style="font-size:11px;font-weight:400;color:var(--muted)">12</span></div>
+    <div class="channel-list" id="channel-list"></div>
+    <div class="add-channel">＋ Add channels</div>
+
+    <!-- DMs -->
+    <div class="section-header"><span><span class="arrow">▾</span> Direct Messages</span></div>
+    <div class="dm-list" id="dm-list"></div>
+    <div class="browse-all">Browse all people</div>
+
+    <!-- Agents -->
+    <div class="section-header" style="margin-top:4px"><span><span class="arrow">▾</span> Agents &amp; apps</span></div>
+    <div class="channel-list">
+      <div class="channel-item"><span class="hash" style="font-size:11px">⚙</span><span class="name">Slackbot</span></div>
+      <div class="channel-item"><span class="hash" style="font-size:11px">💬</span><span class="name">Slack</span></div>
+    </div>
+  </div>
+
+  <div class="sb-footer">
+    <div class="user-avatar" style="background:linear-gradient(135deg,#ec3750,#ff5c72)">
+      C
+      <span class="snooze-icon">🔕</span>
+    </div>
+    <div class="user-info">
+      <div class="uname">christian (cin)</div>
+      <div class="ustatus">Do Not Disturb</div>
+    </div>
+    <div class="user-actions">
+      <button title="Set a status">●</button>
+      <button title="Preferences">⚙</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-tabs">
+      <button class="topbar-tab active">Home</button>
+      <button class="topbar-tab">DMs</button>
+      <button class="topbar-tab">Activity</button>
+      <button class="topbar-tab">More…</button>
+    </div>
+    <div class="topbar-search">
+      <input type="text" placeholder="Search Hack Club"/>
+      <span class="kbd">⌘K</span>
+    </div>
+    <div class="topbar-actions">
+      <button title="Start huddle">🎤</button>
+      <button title="Help">?</button>
+      <button title="Notifications">🔔</button>
+    </div>
+    <div class="topbar-avatar" style="background:linear-gradient(135deg,#ec3750,#ff5c72)">C</div>
+  </div>
+
+  <!-- Channel header -->
+  <div class="channel-header" id="ch-header">
+    <button class="ch-name" id="ch-name-btn">
+      <span id="ch-prefix">#</span>
+      <span id="ch-name">welcome-to-hack-club</span>
+    </button>
+    <span class="ch-topic" id="ch-topic">Hello new user! Lost? Start here!</span>
+    <div class="ch-meta">
+      <span class="members" id="ch-members">👤 <span id="ch-member-count">37,231</span></span>
+      <button class="huddle-btn">🎤 Huddle</button>
+      <button title="Edit notifications">🔔</button>
+      <button title="Search in channel">🔍</button>
+      <button title="Channel details" id="details-toggle">ⓘ</button>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="messages" id="messages">
+    <div class="msgs-inner" id="msgs-inner"></div>
+  </div>
+
+  <!-- Composer -->
+  <div class="composer">
+    <div class="composer-inner">
+      <div class="composer-toolbar">
+        <button title="Bold"><b>B</b></button>
+        <button title="Italic"><i>I</i></button>
+        <button title="Underline"><u>U</u></button>
+        <button title="Strikethrough"><s>S</s></button>
+        <span class="sep"></span>
+        <button title="Link">🔗</button>
+        <button title="Ordered list">1.</button>
+        <button title="Bulleted list">•</button>
+        <button title="Blockquote">❝</button>
+        <button title="Code">&lt;/&gt;</button>
+        <button title="Code block">&lt;/&gt;_</button>
+      </div>
+      <div class="composer-input" id="composer-input" contenteditable="true" data-placeholder="Message #welcome-to-hack-club"></div>
+      <div class="composer-actions">
+        <div class="composer-actions-left">
+          <button title="Attach">📎</button>
+          <button title="Show formatting">🎨</button>
+          <button title="Emoji">😊</button>
+          <button title="Mention someone">@</button>
+          <button title="Record video clip">📹</button>
+          <button title="Record audio clip">🎤</button>
+          <button title="Run shortcut">⚡</button>
+        </div>
+        <div class="composer-actions-right">
+          <button>Schedule for later ▾</button>
+          <button class="send-btn" id="send-btn">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ═══ THREAD PANEL ═══ -->
+<aside class="thread" id="thread-panel">
+  <div class="thread-inner">
+    <div class="thread-header">
+      <h3 id="thread-title">Thread</h3>
+      <button id="thread-close" title="Close">✕</button>
+    </div>
+    <div class="thread-tabs">
+      <button class="thread-tab active" data-tab="messages">Messages</button>
+      <button class="thread-tab" data-tab="details" id="details-tab">Details</button>
+      <button class="thread-tab" data-tab="pins">Pins</button>
+      <button class="thread-tab" data-tab="files">Files</button>
+    </div>
+    <div class="thread-msgs" id="thread-msgs"></div>
+    <div class="thread-composer">
+      <div class="thread-composer-inner">
+        <div class="composer-toolbar">
+          <button title="Bold"><b>B</b></button>
+          <button title="Italic"><i>I</i></button>
+          <button title="Strikethrough"><s>S</s></button>
+          <button title="Link">🔗</button>
+          <button title="Emoji">😊</button>
+          <button title="Mention">@</button>
+        </div>
+        <div class="composer-input" contenteditable="true" data-placeholder="Reply in thread"></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+</div>
+
+<script>
+// ── Data ──
+const CHANNELS = [
+  {id:'C0A9PMV58R5',name:'welcome-to-hack-club',members:37231,topic:'Hello new user! Lost? Start here! Ask questions and make friends.',private:true,unread:0},
+  {id:'C0266FRGT',name:'announcements',members:76040,topic:'Welcome one, welcome all!',readonly:true,unread:2},
+  {id:'C0EA9S0A0',name:'code',members:33816,topic:'Post and receive help with your code!',unread:0},
+  {id:'C01D7AHKMPF',name:'community',members:34845,topic:'Your place for anything Slack-wide',unread:1},
+  {id:'C05B6DBN802',name:'happenings',members:44221,topic:"Discover what's happening right now in Hack Club & the Slack!",readonly:true,unread:0},
+  {id:'C6C026NHJ',name:'hardware',members:18434,topic:'A place to discuss hardware!',unread:0},
+  {id:'C07TM4C0AQ5',name:'help',members:26603,topic:'Ask any general questions regarding HC here',unread:3},
+  {id:'C092833JXKK',name:'identity-help',members:59083,topic:'ID verification questions go here | identity@hackclub.com',unread:0},
+  {id:'C078Q8PBD4G',name:'library',members:40894,topic:'Explore new channels and cool places in Hack Club',readonly:true,unread:0},
+  {id:'C0266FRGV',name:'lounge',members:61865,topic:'Chat here! Also see: #help #hq #code #scrapbook',unread:5},
+  {id:'C01AS1YEM8A',name:'neighbourhood',members:22001,topic:'Welcome, friends! Introduce your public Slack channels here',unread:1},
+  {id:'C0M8PUPU6',name:'ship',members:45963,topic:'Share your projects with the rest of Hack Club (and the world!)',unread:0},
+];
+
+const DMS = [
+  {id:'D0BFBRKG77T',name:'christian',display:'Christian',status:'online',color:'#ec3750',initials:'C'},
+  {id:'slackbot',name:'slackbot',display:'Slackbot',status:'away',color:'#65728a',initials:'⚙'},
+];
+
+// ── Messages data per channel ──
+const AVATARS = {
+  orpheus:{color:'#4a154b',initials:'O'},
+  msw:{color:'#007a5a',initials:'M'},
+  christian:{color:'#ec3750',initials:'C'},
+  alex:{color:'#1d9bd1',initials:'A'},
+  maya:{color:'#e5a53c',initials:'M'},
+  evan:{color:'#1264a3',initials:'E'},
+  sarah:{color:'#9b59b6',initials:'S'},
+  jordan:{color:'#2ecc71',initials:'J'},
+  slackbot:{color:'#65728a',initials:'⚙'},
+  tanuki:{color:'#e67e22',initials:'T'},
+  emma:{color:'#e91e63',initials:'E'},
+  aahil:{color:'#3498db',initials:'A'},
+  mat:{color:'#1abc9c',initials:'M'},
+  doppel:{color:'#9b59b6',initials:'D'},
+};
+
+const MESSAGES = {
+  'welcome-to-hack-club':[
+    {type:'divider',text:'Yesterday'},
+    {type:'system',text:'christian (cin) joined this channel.'},
+    {type:'divider',text:'Today'},
+    {author:'christian',text:'Welcome to Hack Club! 🎉 Feel free to introduce yourself and ask any questions.',time:'12:30 AM'},
+    {author:'alex',text:'hey everyone! just joined, excited to be here. im learning python and web dev',time:'12:45 AM',reactions:[{emoji:'👋',count:3},{emoji:'🎉',count:2}]},
+    {author:'maya',text:'Welcome @alex! Make sure to check out #lounge and #code — great places to start. What kind of web dev are you into?',time:'12:47 AM',replies:3,thread:[{author:'alex',text:'mainly frontend! react and css stuff',time:'12:52 AM'},{author:'maya',text:'nice! we have lots of react devs here',time:'12:55 AM'}]},
+    {type:'system',text:'📌 Say hi! — Pinned by christian (cin)'},
+    {author:'jordan',text:'hi everyone!! just got my HCA approved 🎉 so happy to be here',time:'1:02 AM',reactions:[{emoji:'🎉',count:5},{emoji:'💚',count:3}]},
+    {type:'new',text:'New messages'},
+    {author:'christian',text:'hey @jordan welcome! glad your HCA went through 🎊',time:'1:10 AM'},
+  ],
+  'announcements':[
+    {type:'system',text:'This channel is for announcements. Only certain people can post.'},
+    {type:'divider',text:'Yesterday'},
+    {author:'alexren',text:"📢 OUTPOST IS HERE! 🚀\n\nIn 14 days, Hack Club will be exhibiting to over 30,000 people at Open Sauce. We'll have 20 booths, 80 exhibitor passes — and we need YOUR hardware projects.\n\nJoin #outpost for details. Due July 12th!\n\ncc: @channel",time:'10:43 PM',reactions:[{emoji:'🔥',count:44},{emoji:'✨',count:36},{emoji:'💖',count:16}],replies:90},
+  ],
+  'code':[
+    {type:'divider',text:'Yesterday'},
+    {author:'gabina890',text:"Hi everyone! I'm writing a Python library and need help with a bilingual README (Italian/English). Anyone willing to help?",time:'9:51 AM',replies:29},
+    {author:'b0tman',text:'hi guys i am doing the Make a Slack Bot workshop and when i run node index.js it does nothing. anyone had this problem before?',time:'4:51 PM',reactions:[{emoji:'💡',count:2}],replies:5},
+  ],
+  'community':[
+    {type:'divider',text:'Yesterday'},
+    {author:'christian',text:'Hey #community! What would you say is the most important first step when learning Slack? 🤔',time:'11:26 PM',reactions:[{emoji:'💬',count:4}],replies:2},
+    {type:'divider',text:'Today'},
+    {author:'thirtyseven',text:'given Lookout is now the recommended timelapsing platform, where should i direct people for support?',time:'12:10 AM'},
+  ],
+  'happenings':[
+    {type:'system',text:'This channel is read-only. Only certain people can post.'},
+    {author:'doppel',text:"hiii i'm doppel, your favorite botgirl! welcome to happenings this week ✧\n\nHere's what's going on:\n• ☀️ SUNBEAM — day-long girls-only coding event\n• 🚀 OUTPOST — hardware hackathon at Open Sauce\n• 🤖 DOPPEL — ship a slack selfbot!\n\nCheck the links for details! 💕",time:'5:34 AM',reactions:[{emoji:'🐾',count:36},{emoji:'💕',count:7}],replies:91},
+  ],
+  'hardware':[
+    {type:'divider',text:'Yesterday'},
+    {author:'tanuki',text:"Hi! I'm Tanishq, a 15 year-old from New Jersey. Want to build your own electronics but don't know where to start? Check out #breadboard — an online workshop teaching basic electronics! 🪄",time:'10:18 PM',reactions:[{emoji:'🔧',count:8}],replies:3},
+    {author:'yam',text:'do yall know any smd rtc ics with internal crystals that arent super expensive? regretting the external crystal route',time:'10:58 PM',replies:8},
+  ],
+  'help':[
+    {type:'system',text:'📌 Welcome to Hack Club! Ask any questions here — our Gardeners will help.'},
+    {author:'praj',text:"i finished everything but i still cant post my dev log",time:'1:17 AM',reactions:[{emoji:'🤔',count:1}],replies:2},
+    {author:'goodservice0812',text:'Hello everyone, I am Sand Joke. 16 years old. I enjoy programming and need help with my first YSWS project.',time:'12:57 AM',replies:52},
+  ],
+  'identity-help':[
+    {type:'divider',text:'Yesterday'},
+    {author:'andrej',text:"Hi, my friend did his identity verification and accidentally put the wrong date of birth. Is there a way to redo the HCA?",time:'10:46 PM',reactions:[{emoji:'✅',count:1}],replies:3},
+    {type:'divider',text:'Today'},
+    {author:'huzaifa',text:"Hey I'm from Pakistan — teens under 18 dont have an ID card here. How do I confirm my age?",time:'1:10 PM',reactions:[{emoji:'✅',count:1}],replies:7},
+  ],
+  'library':[
+    {type:'system',text:'This channel is read-only. Do not speak here! Discuss in #library-dev.'},
+    {author:'librarian',text:'📚 Welcome to the Hack Club Channel Library!\n\nThis is a directory of the most active channels. Click the buttons below to explore:\n\n🌟 Featured Channels  |  🔥 Most Recent  |  🆕 Recently Created',time:'2:00 PM',reactions:[{emoji:'📚',count:12}]},
+  ],
+  'lounge':[
+    {type:'divider',text:'Today'},
+    {author:'emma',text:'morning everyone! ☀️ what is everyone working on this week?',time:'12:01 AM',reactions:[{emoji:'☀️',count:6},{emoji:'💻',count:3}],replies:12},
+    {author:'jordan',text:'just shipped my first project! a terminal-based game in rust 🦀',time:'12:15 AM',reactions:[{emoji:'🎉',count:8},{emoji:'🦀',count:5}],replies:4},
+    {type:'new',text:'30+ new messages'},
+    {author:'sarah',text:'does anyone know if theres a hack club meetup in the bay area this summer?',time:'1:25 AM'},
+  ],
+  'neighbourhood':[
+    {type:'system',text:'📌 Welcome! Check the pinned message for rules.'},
+    {author:'willem',text:'join #-1 pls pls pls we need to -1 together!',time:'2:35 AM',reactions:[{emoji:'😄',count:3}],replies:2},
+    {author:'emma',text:"i got bored so i made an s3 bucket file tracker. join #emmas-hcb-thing if you want to mess with sandbox hcb stuff!",time:'2:17 AM',reactions:[{emoji:'🔥',count:2}]},
+  ],
+  'ship':[
+    {type:'system',text:'📌 Ship of the week! Vote by reacting with ⭐'},
+    {author:'aahil',text:"fun fact: i've never posted here before! anyways this is my macropad im working on (for a special YSWS 👀)",time:'8:10 PM',reactions:[{emoji:'🔥',count:12},{emoji:'✨',count:8},{emoji:'💪',count:5}],replies:6},
+    {author:'mat',text:'the summer is in full swing and awesome things are being built! vote for ship of the week by reacting with ⭐ in this channel!',time:'8:10 PM',reactions:[{emoji:'⭐',count:24}],replies:3},
+  ],
+};
+
+const DM_MESSAGES = {
+  'christian':[
+    {type:'divider',text:'Today'},
+    {from:'me',text:'SAy hi!!',time:'1:12 AM'},
+    {author:'christian',text:'hey! welcome to hack club! how are you liking it so far?',time:'1:13 AM',reactions:[{emoji:'💚',count:1}]},
+  ],
+  'slackbot':[
+    {type:'system',text:'This is the beginning of your conversation with Slackbot.'},
+    {author:'slackbot',text:"👋 Welcome to Hack Club Slack! I'm Slackbot.\n\nHere are a few things to get started:\n• Introduce yourself in #welcome-to-hack-club\n• Check out your profile by clicking your avatar\n• Set up notifications to avoid distractions\n\nLet me know if you need any help!",time:'Auto'},
+  ],
+};
+
+// ── State ──
+let currentChannel = 'welcome-to-hack-club';
+let currentDM = null;
+let threadOpen = false;
+
+// ── Render helpers ──
+function formatMembers(n) {
+  if (n >= 1000) return (n/1000).toFixed(n%1000===0?0:1).replace('.0','') + ',' + String(n%1000).padStart(3,'0');
+  return String(n);
+}
+function timeAgo(h) {
+  const d=new Date();d.setHours(d.getHours()-h);
+  return d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase().replace(' ','');
+}
+function randTime(){return Math.floor(Math.random()*4)+' : '+(Math.random()<0.5?'0':'')+Math.floor(Math.random()*60)}
+
+// ── Render sidebar ──
+function renderSidebar() {
+  const list = document.getElementById('channel-list');
+  list.innerHTML = CHANNELS.map(ch => {
+    const active = ch.name === currentChannel && !currentDM;
+    const unread = ch.unread > 0;
+    return `<div class="channel-item${active?' active':''}${unread?' has-unread':''}" data-channel="${ch.name}">
+      <span class="hash">${ch.private?'🔒':'#'}</span>
+      <span class="name">${ch.name}</span>
+      ${unread ? `<span class="badge">${ch.unread}</span>` : ''}
+    </div>`;
+  }).join('');
+
+  const dms = document.getElementById('dm-list');
+  dms.innerHTML = DMS.map(dm => {
+    const active = dm.name === currentDM;
+    return `<div class="dm-item${active?' active':''}" data-dm="${dm.name}">
+      <div class="dm-avatar" style="background:${dm.color}">${dm.initials}</div>
+      <span class="name">${dm.display}</span>
+      <span class="status ${dm.status}"></span>
+    </div>`;
+  }).join('');
+}
+
+// ── Render messages ──
+function renderMessages() {
+  const inner = document.getElementById('msgs-inner');
+  const channel = currentDM ? null : CHANNELS.find(c => c.name === currentChannel);
+  const msgs = currentDM ? DM_MESSAGES[currentDM] : MESSAGES[currentChannel];
+  if (!msgs) { inner.innerHTML = '<div class="divider">No messages yet</div>'; return; }
+
+  let html = '';
+  msgs.forEach((m,i) => {
+    if (m.type === 'divider') {
+      html += `<div class="divider">${m.text}</div>`;
+    } else if (m.type === 'system') {
+      html += `<div class="message system"><div class="msg-body"><div class="msg-text">${m.text}</div></div></div>`;
+    } else if (m.type === 'new') {
+      html += `<div class="new-msgs-divider">${m.text}</div>`;
+    } else if (m.from === 'me') {
+      html += `<div class="message" data-msg="${i}">
+        <div class="msg-avatar" style="background:linear-gradient(135deg,#ec3750,#ff5c72);font-size:13px">C</div>
+        <div class="msg-body">
+          <div class="msg-head"><span class="msg-author">christian</span><span class="msg-ts">${m.time}</span></div>
+          <div class="msg-text">${m.text.replace(/\n/g,'<br>')}</div>
+        </div>
+        <div class="msg-hover-actions">
+          <button title="Add reaction">😊</button>
+          <button title="Reply in thread" class="thread-trigger" data-msg="${i}">💬</button>
+          <button title="More actions">⋯</button>
+        </div>
+      </div>`;
+    } else {
+      const avatar = AVATARS[m.author] || {color:'#888',initials:m.author[0].toUpperCase()};
+      const pinned = m.pinned ? `<div class="pin-badge">📌 Pinned</div>` : '';
+      const reactions = m.reactions ? `<div class="msg-reactions">${m.reactions.map(r => `<span class="msg-reaction"><span class="emoji">${r.emoji}</span><span class="count">${r.count}</span></span>`).join('')}</div>` : '';
+      const replies = m.replies ? `<button class="reply-btn thread-trigger" data-msg="${i}">💬 ${m.replies} replies</button>` : '';
+      html += `<div class="message${pinned?' pinned':''}" data-msg="${i}">
+        <div class="msg-avatar" style="background:${avatar.color}">${avatar.initials}</div>
+        <div class="msg-body">
+          ${pinned}
+          <div class="msg-head"><span class="msg-author">${m.author}</span><span class="msg-ts">${m.time}</span></div>
+          <div class="msg-text">${m.text.replace(/\n/g,'<br>')}</div>
+          ${reactions}
+          <div class="msg-footer">${replies}</div>
+        </div>
+        <div class="msg-hover-actions">
+          <button title="Add reaction">😊</button>
+          <button title="Reply in thread" class="thread-trigger" data-msg="${i}">💬</button>
+          <button title="More actions">⋯</button>
+        </div>
+      </div>`;
+    }
+  });
+  inner.innerHTML = html;
+  inner.scrollTop = inner.scrollHeight;
+}
+
+// ── Update header ──
+function updateHeader() {
+  const prefix = document.getElementById('ch-prefix');
+  const name = document.getElementById('ch-name');
+  const topic = document.getElementById('ch-topic');
+  const members = document.getElementById('ch-member-count');
+  const title = document.getElementById('thread-title');
+
+  if (currentDM) {
+    const dm = DMS.find(d => d.name === currentDM);
+    prefix.textContent = '';
+    name.textContent = dm.display;
+    topic.textContent = dm.status === 'online' ? 'Active' : 'Away';
+    members.textContent = '';
+    document.getElementById('ch-name-btn').innerHTML = `<span id="ch-prefix"></span><span id="ch-name">${dm.display}</span>`;
+    document.getElementById('composer-input').dataset.placeholder = `Message ${dm.display}`;
+    title.textContent = `Thread with ${dm.display}`;
+  } else {
+    const ch = CHANNELS.find(c => c.name === currentChannel);
+    prefix.textContent = ch.private ? '🔒' : '#';
+    name.textContent = ch.name;
+    topic.textContent = ch.topic;
+    members.textContent = formatMembers(ch.members);
+    document.getElementById('composer-input').dataset.placeholder = `Message #${ch.name}`;
+    if (ch.readonly) document.getElementById('composer-input').innerHTML = '';
+    title.textContent = 'Thread';
+  }
+}
+
+// ── Navigate ──
+function navigate(hash) {
+  if (hash.startsWith('#channel/')) {
+    const name = hash.slice(9);
+    const ch = CHANNELS.find(c => c.name === name);
+    if (!ch) return;
+    currentChannel = name;
+    currentDM = null;
+  } else if (hash.startsWith('#dm/')) {
+    const name = hash.slice(4);
+    const dm = DMS.find(d => d.name === name);
+    if (!dm) return;
+    currentDM = name;
+    currentChannel = null;
+  } else {
+    currentChannel = 'welcome-to-hack-club';
+    currentDM = null;
+  }
+  renderSidebar();
+  renderMessages();
+  updateHeader();
+  closeThread();
+}
+
+// ── Thread ──
+function openThread(msgIdx, channel) {
+  const panel = document.getElementById('thread-panel');
+  panel.classList.add('open');
+  threadOpen = true;
+
+  const msgs = currentDM ? DM_MESSAGES[currentDM] : MESSAGES[currentChannel];
+  const m = msgs[msgIdx];
+  if (!m) return;
+  const avatar = m.author ? (AVATARS[m.author]||{color:'#888',initials:m.author[0].toUpperCase()}) : null;
+  const threadMsgs = document.getElementById('thread-msgs');
+
+  let html = `<div class="thread-parent">`;
+  if (m.author) {
+    html += `<div class="message" style="padding:0;margin:0">
+      <div class="msg-avatar" style="width:32px;height:32px;font-size:12px;background:${avatar.color}">${avatar.initials}</div>
+      <div class="msg-body">
+        <div class="msg-head"><span class="msg-author">${m.author}</span><span class="msg-ts">${m.time}</span></div>
+        <div class="msg-text">${m.text.replace(/\n/g,'<br>')}</div>
+      </div>
+    </div>`;
+  } else if (m.from === 'me') {
+    html += `<div class="message" style="padding:0;margin:0">
+      <div class="msg-avatar" style="width:32px;height:32px;font-size:12px;background:linear-gradient(135deg,#ec3750,#ff5c72)">C</div>
+      <div class="msg-body">
+        <div class="msg-head"><span class="msg-author">christian</span><span class="msg-ts">${m.time}</span></div>
+        <div class="msg-text">${m.text.replace(/\n/g,'<br>')}</div>
+      </div>
+    </div>`;
+  }
+  html += `</div>`;
+
+  if (m.thread) {
+    m.thread.forEach(r => {
+      const ra = AVATARS[r.author]||{color:'#888',initials:r.author[0].toUpperCase()};
+      html += `<div class="thread-reply">
+        <div class="tr-avatar" style="background:${ra.color}">${ra.initials}</div>
+        <div class="tr-body">
+          <div class="tr-head"><span class="tr-author">${r.author}</span><span class="tr-ts">${r.time}</span></div>
+          <div class="tr-text">${r.text}</div>
+        </div>
+      </div>`;
+    });
+  } else {
+    html += `<div style="color:var(--muted);font-size:13px;padding:12px 0;text-align:center;font-style:italic">No replies yet. Start a thread!</div>`;
+  }
+
+  threadMsgs.innerHTML = html;
+}
+
+function closeThread() {
+  const panel = document.getElementById('thread-panel');
+  panel.classList.remove('open');
+  threadOpen = false;
+}
+
+// ── Event listeners ──
+document.addEventListener('click', e => {
+  // Channel click
+  const chItem = e.target.closest('[data-channel]');
+  if (chItem) {
+    const name = chItem.dataset.channel;
+    window.location.hash = `#channel/${name}`;
+    return;
+  }
+
+  // DM click
+  const dmItem = e.target.closest('[data-dm]');
+  if (dmItem) {
+    const name = dmItem.dataset.dm;
+    window.location.hash = `#dm/${name}`;
+    return;
+  }
+
+  // Thread trigger
+  const trigger = e.target.closest('.thread-trigger');
+  if (trigger) {
+    const msgIdx = parseInt(trigger.dataset.msg);
+    openThread(msgIdx);
+    return;
+  }
+
+  // Thread close
+  if (e.target.closest('#thread-close')) {
+    closeThread();
+    return;
+  }
+
+  // Details toggle
+  if (e.target.closest('#details-toggle') || e.target.closest('#details-tab')) {
+    const panel = document.getElementById('thread-panel');
+    if (panel.classList.contains('open')) { closeThread(); return; }
+    panel.classList.add('open');
+    threadOpen = true;
+    const ch = CHANNELS.find(c => c.name === currentChannel);
+    document.getElementById('thread-msgs').innerHTML = ch ? `
+      <div class="details">
+        <h4>Channel details</h4>
+        <div class="detail-row"><span class="label">Name</span><span class="value">#${ch.name}</span></div>
+        <div class="detail-row"><span class="label">Topic</span><span class="value">${ch.topic}</span></div>
+        <div class="detail-row"><span class="label">Members</span><span class="value">${formatMembers(ch.members)}</span></div>
+        <div class="detail-row"><span class="label">ID</span><span class="value">${ch.id}</span></div>
+        <div class="detail-row"><span class="label">Type</span><span class="value">${ch.private?'Private':'Public'}${ch.readonly?' · Read-only':''}</span></div>
+        <div style="margin-top:16px">
+          <h4>About this channel</h4>
+          <p style="color:var(--sb-text);line-height:1.5;margin-top:6px">${ch.topic}</p>
+        </div>
+      </div>
+    ` : '<div class="details"><p style="color:var(--muted)">No details available</p></div>';
+    document.getElementById('thread-title').textContent = 'Channel details';
+    return;
+  }
+
+  // Thread tabs (Messages tab closes details mode)
+  const tab = e.target.closest('.thread-tab');
+  if (tab) {
+    document.querySelectorAll('.thread-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    if (tab.dataset.tab === 'messages' && threadOpen) {
+      document.getElementById('thread-title').textContent = 'Thread';
+    }
+  }
+});
+
+// Composer input → enable send
+document.getElementById('composer-input').addEventListener('input', function() {
+  const btn = document.getElementById('send-btn');
+  btn.classList.toggle('active', this.textContent.trim().length > 0);
+});
+
+// ── Init ──
+function init() {
+  const hash = window.location.hash || '#channel/welcome-to-hack-club';
+  navigate(hash);
+
+  window.addEventListener('hashchange', () => {
+    navigate(window.location.hash);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+if (document.readyState !== 'loading') init();
+</script>
+</body>
+</html>

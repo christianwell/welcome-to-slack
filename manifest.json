@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "Welcome to Hack Club Slack",
+  "version": "1.0.3",
+  "description": "First-time onboarding tutorial for Hack Club Slack — a fully automatic guided tour that walks new members through the community.",
+  "permissions": ["storage", "scripting", "tabs"],
+  "host_permissions": [
+    "https://app.slack.com/*",
+    "https://hackclub.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Hack Club Slack Onboarding",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://app.slack.com/*"],
+      "js": ["content.js"],
+      "css": ["overlay.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["overlay.css", "icons/*", "assets/*"],
+      "matches": ["https://app.slack.com/*"]
+    }
+  ]
+}
